@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>現代打地鼠遊戲 - Whack-a-Mole</title>
+    <style>
+        :root {
+            --grass-color: #78ab46;
+            --dirt-color: #5d4037;
+            --mole-color: #795548;
+            --mole-hit-color: #d32f2f;
+            --accent-color: #ffeb3b;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #87ceeb 0%, #e0f7fa 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 頂部資訊欄 */
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 15px 30px;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            color: #2e7d32;
+            text-shadow: 1px 1px 0 white;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .score-val, .timer-val {
+            color: #e64a19;
+            font-size: 1.5rem;
+        }
+
+        /* 遊戲區域 */
+        .game-container {
+            width: 90vw;
+            max-width: 600px;
+            height: 90vw;
+            max-height: 600px;
+            background-color: var(--grass-color);
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 15px;
+            padding: 20px;
+            border-radius: 20px;
+            border: 8px solid #558b2f;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2), inset 0 0 50px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        /* 地洞 */
+        .hole {
+            position: relative;
+            background: var(--dirt-color);
+            border-radius: 50%;
+            overflow: hidden;
+            box-shadow: inset 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+        .hole::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 20%;
+            background: rgba(0,0,0,0.2);
+            z-index: 5;
+        }
+
+        /* 地鼠 */
+        .mole {
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            width: 80%;
+            height: 90%;
+            background: var(--mole-color);
+            border-radius: 50% 50% 10% 10%;
+            transform: translateX(-50%);
+            transition: top 0.15s ease-out;
+            cursor: pointer;
+            z-index: 2;
+        }
+
+        /* 地鼠臉部細節 */
+        .mole::before {
+            content: '•  •';
+            position: absolute;
+            top: 25%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2rem;
+            color: #212121;
+        }
+
+        .mole-nose {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            width: 12px;
+            height: 8px;
+            background: #333;
+            border-radius: 50%;
+            transform: translateX(-50%);
+        }
+
+        .mole.up {
+            top: 15%;
+        }
+
+        .mole.hit {
+            background: var(--mole-hit-color);
+            transform: translateX(-50%) scale(0.9);
+        }
+
+        .mole.hit::before {
+            content: 'x  x';
+        }
+
+        /* 遊戲控制 */
+        .controls {
+            margin-top: 30px;
+        }
+
+        button {
+            padding: 12px 35px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: white;
+            background: #f4511e;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #ff7043;
+            transform: translateY(-2px);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        /* 點擊特效 */
+        .hit-effect {
+            position: absolute;
+            color: #ffeb3b;
+            font-weight: bold;
+            font-size: 1.5rem;
+            pointer-events: none;
+            animation: float-up 0.5s ease-out forwards;
+            z-index: 10;
+        }
+
+        @keyframes float-up {
+            0% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-50px); }
+        }
+
+        /* 遊戲結束螢幕 */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .overlay h2 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+
+        .overlay p {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>地鼠大戰！</h1>
+        <div class="stats">
+            <div>得分: <span class="score-val">0</span></div>
+            <div>剩餘時間: <span class="timer-val">30</span>s</div>
+        </div>
+    </div>
+
+    <div class="game-container">
+        <!-- 9 個地洞 -->
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+        <div class="hole"><div class="mole"><div class="mole-nose"></div></div></div>
+    </div>
+
+    <div class="controls">
+        <button id="startBtn">開始遊戲</button>
+    </div>
+
+    <div class="overlay" id="gameOver">
+        <h2>遊戲結束!</h2>
+        <p>最終得分: <span id="finalScore">0</span></p>
+        <button onclick="startGame()">再玩一次</button>
+    </div>
+
+    <script>
+        const holes = document.querySelectorAll('.hole');
+        const moles = document.querySelectorAll('.mole');
+        const scoreBoard = document.querySelector('.score-val');
+        const timerBoard = document.querySelector('.timer-val');
+        const startBtn = document.getElementById('startBtn');
+        const overlay = document.getElementById('gameOver');
+        const finalScoreDisplay = document.getElementById('finalScore');
+
+        let lastHole;
+        let timeUp = false;
+        let score = 0;
+        let countdown;
+        let gameTimer;
+        const gameTime = 30; // 遊戲時間 (秒)
+
+        // 隨機生成時間
+        function randomTime(min, max) {
+            return Math.round(Math.random() * (max - min) + min);
+        }
+
+        // 隨機選擇一個洞，確保不與上一次重複
+        function randomHole(holes) {
+            const idx = Math.floor(Math.random() * holes.length);
+            const hole = holes[idx];
+            if (hole === lastHole) {
+                return randomHole(holes);
+            }
+            lastHole = hole;
+            return hole;
+        }
+
+        // 地鼠冒出來
+        function peep() {
+            const time = randomTime(600, 1200); // 地鼠停留時間
+            const hole = randomHole(holes);
+            const mole = hole.querySelector('.mole');
+            
+            mole.classList.remove('hit');
+            mole.classList.add('up');
+
+            setTimeout(() => {
+                mole.classList.remove('up');
+                if (!timeUp) peep();
+            }, time);
+        }
+
+        // 開始遊戲
+        function startGame() {
+            resetGame();
+            timeUp = false;
+            score = 0;
+            scoreBoard.textContent = 0;
+            peep();
+            
+            // 倒數計時邏輯
+            let timeLeft = gameTime;
+            timerBoard.textContent = timeLeft;
+            
+            countdown = setInterval(() => {
+                timeLeft--;
+                timerBoard.textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(countdown);
+                }
+            }, 1000);
+
+            gameTimer = setTimeout(() => {
+                timeUp = true;
+                endGame();
+            }, gameTime * 1000);
+        }
+
+        function resetGame() {
+            overlay.style.display = 'none';
+            moles.forEach(m => {
+                m.classList.remove('up');
+                m.classList.remove('hit');
+            });
+            clearInterval(countdown);
+            clearTimeout(gameTimer);
+        }
+
+        function endGame() {
+            overlay.style.display = 'flex';
+            finalScoreDisplay.textContent = score;
+        }
+
+        // 打地鼠
+        function bonk(e) {
+            if (!e.isTrusted) return; // 防止腳本模擬點擊
+            if (!this.classList.contains('up') || this.classList.contains('hit')) return;
+
+            score++;
+            this.classList.add('hit');
+            
+            // 視覺反馈：顯示 +1 特效
+            createHitEffect(e.clientX, e.clientY);
+
+            setTimeout(() => {
+                this.classList.remove('up');
+            }, 200);
+            
+            scoreBoard.textContent = score;
+        }
+
+        function createHitEffect(x, y) {
+            const effect = document.createElement('div');
+            effect.className = 'hit-effect';
+            effect.textContent = '+1';
+            effect.style.left = `${x}px`;
+            effect.style.top = `${y}px`;
+            document.body.appendChild(effect);
+            
+            setTimeout(() => {
+                effect.remove();
+            }, 500);
+        }
+
+        moles.forEach(mole => mole.addEventListener('click', bonk));
+        startBtn.addEventListener('click', startGame);
+
+    </script>
+</body>
+</html>
